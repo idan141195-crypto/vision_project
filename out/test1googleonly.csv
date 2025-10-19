@@ -1,0 +1,6 @@
+file,has_text,char_count,first_name,last_name,date_of_birth,expiry_date,passport_number,Report for: passport1.jpeg, passport2.jpg,ocr_languages,ocr_confidence
+file,has_text,char_count,first_name,last_name,date_of_birth,expiry_date,passport_number,mrz,ocr_languages,ocr_confidence
+passport1.jpeg,TRUE,752,KEVIN,CASSOU,1996-03-21,2028-03-19,21373115,"P<ISRCASSOU<<KEVIN<<<<<<<<<<<<<<<<<<<<<<<<<<
+21373115<1ISR9603219M28031913<3046492<6<<<76","en,iw,pt,sw",
+passport2.jpg,TRUE,772,ABDULLAH AL,INDI,1910-21-99,2002-10-20,Z90E56789,"P<ALKINDI<<ABDULLAH<AL<<<<<<<<<<<<<<<<<<<<<<
+Z90E56789ARE11021999M02102025<<<<<<<<<<<<<<8","ar,en,lv",

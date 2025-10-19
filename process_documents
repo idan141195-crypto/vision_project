@@ -1,0 +1,146 @@
+import os
+import csv
+import requests
+import time
+from pathlib import Path
+from dotenv import load_dotenv
+
+def process_image(image_path, api_key):
+    """Process single image with IDAnalyzer API"""
+
+    try:
+        with open(image_path, "rb") as f:
+            files = {"file": f}
+            data = {"api_key": api_key, "authenticate": "true"}
+
+            response = requests.post("https://api.idanalyzer.com/id", data=data, files=files, timeout=30)
+
+            if response.status_code != 200:
+                return {"error": f"API returned status {response.status_code}"}
+
+            return response.json()
+
+    except Exception as e:
+        return {"error": str(e)}
+
+def extract_data(api_response, filename):
+    """Extract data from API response"""
+
+    if "error" in api_response:
+        return {
+            "filename": filename,
+            "status": "ERROR",
+            "error": api_response["error"],
+            "document_number": "",
+            "first_name": "",
+            "last_name": "",
+            "date_of_birth": "",
+            "expiry_date": "",
+            "country": "",
+            "nationality": "",
+            "gender": "",
+            "confidence_score": "",
+            "auth_score": "",
+            "face_detected": "",
+            "document_type": ""
+        }
+
+    # Extract from API response
+    result = api_response.get("result", {})
+    auth = api_response.get("authentication", {})
+
+    return {
+        "filename": filename,
+        "status": "SUCCESS",
+        "error": "",
+        "document_number": result.get("passport_number", "") or result.get("document_number", "") or result.get("number", ""),
+        "first_name": result.get("first_name", "") or result.get("given_name", ""),
+        "last_name": result.get("last_name", "") or result.get("surname", ""),
+        "date_of_birth": result.get("dob", "") or result.get("date_of_birth", ""),
+        "expiry_date": result.get("expiry", "") or result.get("date_of_expiry", ""),
+        "country": result.get("country", "") or result.get("issuing_country", ""),
+        "nationality": result.get("nationality", ""),
+        "gender": result.get("sex", "") or result.get("gender", ""),
+        "confidence_score": str(result.get("confidence", "")),
+        "auth_score": str(auth.get("score", "")),
+        "face_detected": str(result.get("face_detected", "")),
+        "document_type": result.get("type", "") or result.get("document_type", "")
+    }
+
+def main():
+    """Main processing function"""
+
+    # Load environment variables
+    load_dotenv()
+    api_key = os.getenv("IDANALYZER_API_KEY")
+
+    if not api_key:
+        print("ERROR: IDANALYZER_API_KEY not found in .env file")
+        return
+
+    # Check inputs folder
+    inputs_folder = Path("inputs")
+    if not inputs_folder.exists():
+        print("ERROR: inputs folder not found")
+        return
+
+    # Find image files
+    image_extensions = ['.jpg', '.jpeg', '.png', '.pdf', '.tiff']
+    image_files = []
+
+    for ext in image_extensions:
+        image_files.extend(inputs_folder.glob(f"*{ext}"))
+        image_files.extend(inputs_folder.glob(f"*{ext.upper()}"))
+
+    if not image_files:
+        print("No image files found in inputs folder")
+        return
+
+    print(f"Found {len(image_files)} files to process")
+    print("-" * 50)
+
+    results = []
+
+    for i, image_path in enumerate(image_files, 1):
+        print(f"[{i}/{len(image_files)}] Processing: {image_path.name}")
+
+        # Process with API
+        api_response = process_image(image_path, api_key)
+
+        # Extract data
+        extracted_data = extract_data(api_response, image_path.name)
+        results.append(extracted_data)
+
+        # Show result
+        if extracted_data["status"] == "SUCCESS":
+            doc_num = extracted_data['document_number'][:10] if extracted_data['document_number'] else "N/A"
+            print(f"  SUCCESS - Doc: {doc_num}")
+        else:
+            print(f"  ERROR: {extracted_data['error']}")
+
+        # Delay between requests
+        time.sleep(1)
+
+    # Save results to CSV
+    output_file = "idanalyzer_results.csv"
+
+    with open(output_file, 'w', newline='', encoding='utf-8') as f:
+        if results:
+            writer = csv.DictWriter(f, fieldnames=results[0].keys())
+            writer.writeheader()
+            writer.writerows(results)
+
+    print("-" * 50)
+    print(f"Processing complete!")
+    print(f"Results saved to: {output_file}")
+
+    # Summary stats
+    successful = sum(1 for r in results if r["status"] == "SUCCESS")
+    failed = len(results) - successful
+
+    print(f"Total processed: {len(results)}")
+    print(f"Successful: {successful}")
+    print(f"Failed: {failed}")
+
+if __name__ == "__main__":
+    main()
